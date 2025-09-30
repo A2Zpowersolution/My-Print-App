@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Card Print</title>
+  <style>
+    :root{ --card-w:85.60mm; --card-h:53.98mm; }
+    body{ font-family:system-ui,Arial; margin:0; background:#f7f7fb; }
+    header{ padding:12px 20px; background:#0f172a; color:#facc15; } /* Blue-Gold */
+    header h1{ margin:0; font-size:20px; }
+
+    .wrap{ max-width:1000px; margin:20px auto; padding:0 16px; }
+    .card{ background:#fff; padding:16px; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,.1); border:2px solid #1e3a8a; }
+    .row{ display:flex; flex-wrap:wrap; gap:16px; }
+    .field{ flex:1 1 260px; display:flex; flex-direction:column; gap:6px; }
+    label{ font-weight:600; color:#1e3a8a; }
+    input[type=file]{ padding:8px; border:1px dashed #aaa; border-radius:8px; background:#f9fafb; }
+
+    .actions{ margin-top:16px; display:flex; gap:10px; flex-wrap:wrap; }
+    button{ padding:10px 14px; border:none; border-radius:8px; cursor:pointer; font-weight:600; }
+    .primary{ background:#1e3a8a; color:#facc15; }
+    .ghost{ background:#e5e7eb; }
+    .print{ background:#2563eb; color:#fff; }
+    .multi{ background:#facc15; color:#1e3a8a; } /* Multiple Button Gold-Blue */
+
+    .preview{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+    .thumb{ background:#fff; border:1px solid #ddd; border-radius:10px; padding:8px; }
+    .thumb img{ width:100%; height:160px; object-fit:contain; background:#f3f4f6; border-radius:6px; }
+
+    .page{ width:210mm; height:297mm; background:#fff; border:1px solid #ccc; margin:20px auto; position:relative; }
+    .sheet {
+      width: 100%; height: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, var(--card-w)); /* 2 cards per row */
+      grid-template-rows: repeat(5, var(--card-h));    /* 5 rows */
+      justify-content: center;
+      align-content: start;
+      gap: 5mm;
+      padding: 5mm;
+    }
+
+    .slot{ width:var(--card-w); height:var(--card-h); border:1px dashed #1e3a8a; display:flex; align-items:center; justify-content:center; background:#f9fafb; }
+    .slot img{ width:100%; height:100%; object-fit:cover; border-radius:6px; }
+
+    @media print{
+      header,.card{ display:none; }
+      body{ background:#fff; }
+      .page{ border:none; page-break-after:always; }
+      @page{ size:A4; margin:0; }
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+  <header><h1>Card Print</h1></header>
+  <div class="wrap">
+    <div class="card">
+      <div class="row">
+        <div class="field">
+          <label>Front Image</label>
+          <input id="frontInput" type="file" accept="image/*" />
+        </div>
+        <div class="field">
+          <label>Back Image</label>
+          <input id="backInput" type="file" accept="image/*" />
+        </div>
+        <div class="field">
+          <label>OR Upload 2-page PDF</label>
+          <input id="pdfInput" type="file" accept="application/pdf" />
+        </div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="generateBtn">Generate Sheet</button>
+        <button class="multi" id="multiBtn">Multiple</button>
+        <button class="ghost" id="resetBtn">Reset</button>
+        <button class="print" id="printBtn">Print</button>
+      </div>
+      <div class="preview">
+        <div class="thumb"><img id="frontPreview"></div>
+        <div class="thumb"><img id="backPreview"></div>
+      </div>
+    </div>
+
+    <div class="page"><div class="sheet" id="sheet"></div></div>
+  </div>
+
+<script>
+  const frontInput=document.getElementById('frontInput');
+  const backInput=document.getElementById('backInput');
+  const pdfInput=document.getElementById('pdfInput');
+  const frontPreview=document.getElementById('frontPreview');
+  const backPreview=document.getElementById('backPreview');
+  const sheet=document.getElementById('sheet');
+
+  function fileToDataURL(file){
+    return new Promise((res,rej)=>{
+      const r=new FileReader();
+      r.onload=()=>res(r.result);
+      r.onerror=rej;
+      r.readAsDataURL(file);
+    });
+  }
+
+  async function loadPdf(file){
+    const buf=await file.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+    async function pageToImg(n){
+      const pg=await pdf.getPage(n);
+      const vp=pg.getViewport({scale:2});
+      const c=document.createElement('canvas');
+      c.width=vp.width;c.height=vp.height;
+      await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+      return c.toDataURL('image/png');
+    }
+    frontPreview.src=await pageToImg(1);
+    if(pdf.numPages>=2) backPreview.src=await pageToImg(2);
+  }
+
+  pdfInput.addEventListener('change',async e=>{
+    const f=e.target.files[0];
+    if(f) await loadPdf(f);
+  });
+  frontInput.addEventListener('change',async e=>{
+    const f=e.target.files[0];
+    if(f) frontPreview.src=await fileToDataURL(f);
+  });
+  backInput.addEventListener('change',async e=>{
+    const f=e.target.files[0];
+    if(f) backPreview.src=await fileToDataURL(f);
+  });
+
+  // Single generate
+  document.getElementById('generateBtn').addEventListener('click',()=>{
+    sheet.innerHTML='';
+    if(frontPreview.src){
+      const s=document.createElement('div');s.className='slot';
+      s.appendChild(Object.assign(document.createElement('img'),{src:frontPreview.src}));
+      sheet.appendChild(s);
+    } 
+    if(backPreview.src){
+      const s=document.createElement('div');s.className='slot';
+      s.appendChild(Object.assign(document.createElement('img'),{src:backPreview.src}));
+      sheet.appendChild(s);
+    } 
+    saveHistory("Card Generated");
+  });
+
+  // Multiple generate
+  document.getElementById('multiBtn').addEventListener('click',()=>{
+    sheet.innerHTML='';
+    let imgs=[];
+    if(frontPreview.src) imgs.push(frontPreview.src);
+    if(backPreview.src) imgs.push(backPreview.src);
+
+    if(imgs.length===0) return;
+
+    for(let i=0;i<10;i++){
+      const s=document.createElement('div');
+      s.className='slot';
+      s.appendChild(Object.assign(document.createElement('img'),{src:imgs[i%imgs.length]}));
+      sheet.appendChild(s);
+    }
+    saveHistory("Card Multiple Generated");
+  });
+
+  document.getElementById('resetBtn').addEventListener('click',()=>{
+    frontInput.value=backInput.value=pdfInput.value='';
+    frontPreview.src=backPreview.src='';
+    sheet.innerHTML='';
+  });
+
+  document.getElementById('printBtn').addEventListener('click',()=>{
+    window.print();
+    saveHistory("Card Printed");
+  });
+
+  // History save karna
+  function saveHistory(entry){
+    if(window.electronAPI){
+      window.electronAPI.saveHistory(entry);
+    } else {
+      console.log("History:",entry);
+    }
+  }
+</script>
+</body>
+</html>

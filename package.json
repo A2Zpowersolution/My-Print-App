@@ -1,0 +1,16 @@
+{
+  "name": "my-print-app",
+  "version": "1.0.0",
+  "description": "Offline desktop app for card and passport photo printing with login, history, and admin features.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-packager . MyPrintApp --platform=win32 --arch=x64 --out=dist --overwrite"
+  },
+  "author": "Deepak Yadav",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-packager": "^17.1.2"
+  }
+}

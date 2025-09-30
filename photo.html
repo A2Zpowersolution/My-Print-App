@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Photo Print</title>
+  <style>
+    :root{ --photo-size:51mm; }
+    body{ font-family:system-ui,Arial; margin:0; background:#f7f7f7; color:#000; }
+    header{ padding:12px 20px; background:#000; color:#fff; text-align:center; }
+    header h1{ margin:0; font-size:20px; }
+
+    .wrap{ max-width:1000px; margin:20px auto; padding:0 16px; }
+    .card{ background:#fff; padding:16px; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,.1); border:2px solid #000; }
+    .row{ display:flex; flex-wrap:wrap; gap:16px; }
+    .field{ flex:1 1 260px; display:flex; flex-direction:column; gap:6px; }
+    label{ font-weight:600; color:#000; }
+    input[type=file]{ padding:8px; border:1px dashed #000; border-radius:8px; background:#f9fafb; }
+
+    .actions{ margin-top:16px; display:flex; gap:10px; flex-wrap:wrap; }
+    button{ padding:10px 14px; border:none; border-radius:8px; cursor:pointer; font-weight:600; }
+    .primary{ background:#000; color:#fff; }
+    .multi{ background:#fff; color:#000; border:2px solid #000; }
+    .ghost{ background:#e5e7eb; color:#000; }
+    .print{ background:#000; color:#fff; }
+
+    .preview{ margin-top:14px; }
+    .thumb{ background:#fff; border:1px solid #000; border-radius:6px; padding:8px; display:inline-block; }
+    .thumb img{ width:100px; height:100px; object-fit:cover; }
+
+    .page{ width:210mm; height:297mm; background:#fff; border:1px solid #ccc; margin:20px auto; position:relative; }
+    .sheet { 
+      width:100%; height:100%; 
+      display:flex; flex-wrap:wrap; 
+      align-items:flex-start; justify-content:flex-start; 
+      padding:10mm; gap:5mm;
+    }
+
+    .slot{ 
+      width:var(--photo-size); height:var(--photo-size); 
+      display:flex; align-items:center; justify-content:center; 
+      position:relative; background:#fff;
+    }
+    .slot img{ 
+      width:100%; height:100%; object-fit:cover; 
+      border:2px solid #000;
+    }
+
+    @media print{
+      header,.card{ display:none; }
+      body{ background:#ffffff; }
+      .page{ border:none; page-break-after:always; }
+      @page{ size:A4; margin:0; }
+    }
+  </style>
+</head>
+<body>
+  <header><h1>Photo Print</h1></header>
+  <div class="wrap">
+    <div class="card">
+      <div class="row">
+        <div class="field">
+          <label>Upload Photo (2x2 inch)</label>
+          <input id="photoInput" type="file" accept="image/*" />
+        </div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="generateBtn">Generate</button>
+        <button class="multi" id="multiBtn">Multiple</button>
+        <button class="ghost" id="resetBtn">Reset</button>
+        <button class="print" id="printBtn">Print</button>
+      </div>
+      <div class="preview">
+        <div class="thumb"><img id="photoPreview"></div>
+      </div>
+    </div>
+    <div id="pages"></div>
+  </div>
+
+<script>
+  const photoInput=document.getElementById('photoInput');
+  const photoPreview=document.getElementById('photoPreview');
+  const pages=document.getElementById('pages');
+
+  let currentSheet=null;
+  const MAX_PHOTOS=12;
+
+  function createNewPage(){
+    const page=document.createElement('div');
+    page.className="page";
+    const sheet=document.createElement('div');
+    sheet.className="sheet";
+    page.appendChild(sheet);
+    pages.appendChild(page);
+    currentSheet=sheet;
+  }
+
+  function addPhoto(src){
+    if(!currentSheet) createNewPage();
+    if(currentSheet.children.length>=MAX_PHOTOS){
+      if(confirm("Sheet full! Do you want to add a new sheet?")){
+        createNewPage();
+      }else{
+        return;
+      }
+    }
+    const s=document.createElement('div');
+    s.className='slot';
+    s.appendChild(Object.assign(document.createElement('img'),{src}));
+    currentSheet.appendChild(s);
+  }
+
+  function fileToDataURL(file){
+    return new Promise((res,rej)=>{
+      const r=new FileReader();
+      r.onload=()=>res(r.result);
+      r.onerror=rej;
+      r.readAsDataURL(file);
+    });
+  }
+
+  photoInput.addEventListener('change',async e=>{
+    const f=e.target.files[0];
+    if(f) photoPreview.src=await fileToDataURL(f);
+  });
+
+  document.getElementById('generateBtn').addEventListener('click',()=>{
+    pages.innerHTML=''; currentSheet=null;
+    if(photoPreview.src) addPhoto(photoPreview.src);
+    window.electronAPI.saveHistory("Photo Generated");
+  });
+
+  document.getElementById('multiBtn').addEventListener('click',()=>{
+    if(photoPreview.src){
+      addPhoto(photoPreview.src);
+      window.electronAPI.saveHistory("Photo Added Multiple");
+    }
+  });
+
+  document.getElementById('resetBtn').addEventListener('click',()=>{
+    photoInput.value=''; photoPreview.src='';
+    pages.innerHTML=''; currentSheet=null;
+  });
+
+  document.getElementById('printBtn').addEventListener('click',()=>{
+    window.print();
+    window.electronAPI.saveHistory("Photo Printed");
+  });
+</script>
+</body>
+</html>
